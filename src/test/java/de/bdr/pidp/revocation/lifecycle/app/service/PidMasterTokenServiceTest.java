@@ -4,31 +4,32 @@
  */
 package de.bdr.pidp.revocation.lifecycle.app.service;
 
+import ch.qos.logback.classic.Level;
 import de.bdr.pidp.revocation.lifecycle.adapter.out.persistence.PidCredentialLifecycleAdapter;
 import de.bdr.pidp.revocation.lifecycle.adapter.out.persistence.PidMasterTokenStatusAdapter;
 import de.bdr.pidp.revocation.lifecycle.adapter.out.rest.StatusListServiceAdapter;
 import de.bdr.pidp.revocation.lifecycle.app.domain.TokenIDAlreadyExistsException;
 import de.bdr.pidp.revocation.lifecycle.app.domain.TokenInfo;
+import de.bdr.pidp.revocation.lifecycle.app.domain.TokenNotFoundException;
 import de.bdr.pidp.revocation.lifecycle.port.out.StatusListRegistrationPort;
 import de.bdr.pidp.revocation.shared.domain.StatusListRef;
+import de.bdr.pidp.revocation.util.log.LogEvents;
+import de.bdr.pidp.revocation.util.log.TestLogEvents;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.junit.jupiter.api.parallel.Isolated;
-import org.springframework.boot.test.system.CapturedOutput;
-import org.springframework.boot.test.system.OutputCaptureExtension;
 
 import java.net.URI;
 import java.time.Instant;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNoException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 
-@ExtendWith(OutputCaptureExtension.class)
-@Isolated
 class PidMasterTokenServiceTest {
 
     private final PidMasterTokenStatusAdapter adapterMock = mock(PidMasterTokenStatusAdapter.class);
@@ -39,26 +40,56 @@ class PidMasterTokenServiceTest {
 
     @Test
     void shouldInitLifecycleWithoutWalletInstStatListRef() {
-        var info = new TokenInfo("unique", "pseudo", Instant.parse("2050-05-07T10:00:00Z"));
+        var info = new TokenInfo("unique", "pseudo", "client-ID", Instant.parse("2050-05-07T10:00:00Z"));
         assertThatNoException().isThrownBy(() -> subject.initLifecycle(info, null));
     }
 
     @Test
     void shouldInitLifecycle() {
-        var info = new TokenInfo("unique", "pseudo", Instant.parse("2050-05-07T10:00:00Z"));
-        var statL = new StatusListRef(URI.create("https://bdr.de/status-list"), 1);
+        var info = new TokenInfo("unique", "pseudo", "client-ID", Instant.parse("2050-05-07T10:00:00Z"));
+        var exp = Instant.now().plusSeconds(3600L);
+        var statL = new StatusListRef(URI.create("https://bdr.de/status-list"), 1, exp);
         assertThatNoException().isThrownBy(() -> subject.initLifecycle(info, statL));
     }
 
     @Test
-    void shouldLogSecurityLogWhenTokenIDAlreadyExists(CapturedOutput output) {
+    @LogEvents(PidMasterTokenService.class)
+    void shouldLogSecurityLogWhenTokenIDAlreadyExists(TestLogEvents.Capturer capturer) {
         doThrow(TokenIDAlreadyExistsException.class).when(adapterMock).initLifecycle(any(), any());
 
-        var info = new TokenInfo("duplicate", "pseudo", Instant.parse("2050-05-07T10:00:00Z"));
-        var statL = new StatusListRef(URI.create("https://bdr.de/status-list"), 1);
+        var info = new TokenInfo("duplicate", "pseudo", "client-ID", Instant.parse("2050-05-07T10:00:00Z"));
+        var exp = Instant.now().plusSeconds(3600L);
+        var statL = new StatusListRef(URI.create("https://bdr.de/status-list"), 1, exp);
         assertThatThrownBy(() -> subject.initLifecycle(info, statL))
             .isInstanceOf(TokenIDAlreadyExistsException.class);
 
-        assertThat(output.getOut()).contains("logType=security", "Lifecycle initialization for existing token ID attempted");
+        assertThat(capturer.events()).anySatisfy(e -> {
+            assertThat(e.getFormattedMessage()).contains("Lifecycle initialization for existing token ID attempted");
+            assertThat(e.getLevel()).isEqualTo(Level.ERROR);
+            assertThat(e).matches(TestLogEvents.hasMDCProperty("logType", "security"));
+        });
+    }
+
+    @Test
+    void shouldUpdateStatusListRef() {
+        doReturn(true).when(adapterMock).updateStatusListRef(anyString(), anyString());
+        doReturn(new StatusListRegistrationPort.Registration("someRef")).when(statLRegistrationMock).register(any());
+        var tokenID = UUID.randomUUID().toString();
+        var exp = Instant.now().plusSeconds(3600L);
+        var statL = new StatusListRef(URI.create("https://bdr.de/status-list"), 1, exp);
+
+        assertThatNoException().isThrownBy(() -> subject.updateLifecycleStatusListRef(tokenID, statL));
+    }
+
+    @Test
+    void shouldThrowOnUpdateUnknownStatusListRef() {
+        doReturn(false).when(adapterMock).updateStatusListRef(anyString(), anyString());
+        doReturn(new StatusListRegistrationPort.Registration("someRef")).when(statLRegistrationMock).register(any());
+        var tokenID = UUID.randomUUID().toString();
+        var exp = Instant.now().plusSeconds(3600L);
+        var statL = new StatusListRef(URI.create("https://bdr.de/status-list"), 1, exp);
+
+        assertThatThrownBy(() -> subject.updateLifecycleStatusListRef(tokenID, statL))
+            .isInstanceOf(TokenNotFoundException.class);
     }
 }

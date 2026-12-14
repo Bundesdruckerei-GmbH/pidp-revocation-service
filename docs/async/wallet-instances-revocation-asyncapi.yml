@@ -1,0 +1,98 @@
+#
+# Copyright 2024-2026 Bundesdruckerei GmbH
+# For the license see the accompanying file LICENSE.MD.
+#
+
+asyncapi: 3.0.0
+info:
+  title: PID Issuer
+  version: 0.1.0
+  description: >
+    A PID Holder must be able to revoke a revoked wallet instances.
+servers:
+  local-build:
+    description: 'local machine'
+    host: 'localhost:5672'
+    pathname: '/'
+    protocol: amqp
+    protocolVersion: 0.9.1
+  dev:
+    description: 'RabbitMQ broker (uses the `pid-dev` vhost)'
+    host: 'rmq.qa.ext.mq.bop:5671'
+    pathname: '/pid-dev'
+    protocol: amqps
+    protocolVersion: 0.9.1
+  test:
+    description: 'RabbitMQ broker (uses the `pid-test` vhost)'
+    host: 'rmq.qa.ext.mq.bop:5671'
+    pathname: '/pid-test'
+    protocol: amqps
+    protocolVersion: 0.9.1
+  demo:
+    description: 'RabbitMQ broker (uses the `pid-demo` vhost)'
+    host: 'rmq.ext.mq.bop:5671'
+    pathname: '/pid-demo'
+    protocol: amqps
+    protocolVersion: 0.9.1
+channels:
+  walletInstanceRevocationPublish:
+    address: 'wallet.instance.revoked' # RoutingKey
+    messages:
+      walletInstanceRevocation:
+        $ref: '#/components/messages/revocation-message'
+    bindings:
+      amqp:
+        is: routingKey
+        exchange:
+          name: pid.direct
+          type: direct
+          durable: true
+          autoDelete: false
+  walletInstanceRevocationSubscribe:
+    address: 'revocation-service.wallet-instance-revocations' # Queue-Name
+    messages:
+      walletInstanceRevocation:
+        $ref: '#/components/messages/revocation-message'
+    bindings:
+      amqp:
+        queue:
+          name: revocation-service.wallet-instance-revocations
+          durable: true
+          exclusive: true
+          autoDelete: false
+          bindings:
+            - routingKey: 'wallet.instance.revoked'
+              exchange: 'pid.direct'
+operations:
+  provideWalletInstanceRevocationPublish:
+    action: send
+    channel:
+      $ref: "#/channels/walletInstanceRevocationPublish"
+  provideWalletInstanceRevocationSubscribe:
+    action: receive
+    channel:
+      $ref: "#/channels/walletInstanceRevocationSubscribe"
+    bindings:
+      amqp:
+        ack: true
+components:
+  messages:
+    revocation-message:
+      name:  revocation
+      title: Wallet Instance Revocation Information
+      summary: provides the revoked wallet instance references
+      contentType: application/json
+      headers:
+        type: object
+        properties:
+          message_id:
+            description: unique ID of the message
+            type: string
+            example: 123e4567-e89b-42d3-a456-556642440000
+      payload:
+        $ref: '#/components/schemas/revocation'
+  schemas:
+    revocation:
+      type: object
+      properties:
+        $ref: './schema/walletInstancesRevocation.json#/properties'

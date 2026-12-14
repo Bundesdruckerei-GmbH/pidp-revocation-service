@@ -18,6 +18,8 @@ import de.bdr.pidp.revocation.shared.domain.StatusListRef;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,12 +29,14 @@ import java.util.List;
 @RequiredArgsConstructor
 @Service
 public class PidMasterTokenService {
+    private static final int MAX_VALID_PMT = 2;
 
     private final PidMasterTokenStatusAdapter adapter;
     private final PidCredentialLifecycleAdapter lifecycleAdapter;
     private final StatusListRegistrationPort statusListRegistrar;
     private final StatusListServiceAdapter statusListServiceAdapter;
 
+    @Transactional
     public void initLifecycle(TokenInfo tokenInfo, @Nullable StatusListRef walletInstStatListRef) {
         var registration = walletInstStatListRef != null ? statusListRegistrar.register(walletInstStatListRef) : null;
 
@@ -45,6 +49,32 @@ public class PidMasterTokenService {
             }
             throw e;
         }
+        revokeOldPidMasterTokens(tokenInfo.pseudonym());
+    }
+
+    @Transactional
+    public void updateLifecycleStatusListRef(String tokenID, StatusListRef walletInstStatListRef) {
+        var registration = statusListRegistrar.register(walletInstStatListRef);
+
+        var updated = adapter.updateStatusListRef(tokenID, registration.walletInstanceRef());
+        if (!updated) {
+            throw new TokenNotFoundException("PID Master Token lifecycle not found for the provided tokenID");
+        }
+        log.info("PID Master Token lifecycle Status List ref updated");
+    }
+
+    @Transactional
+    public long revokeAllPidMasterTokens() {
+        return adapter.revokeAll();
+    }
+
+    public Page<Long> getAllValidMasterTokenIDs(Pageable pageable) {
+        return adapter.findAllValid(pageable);
+    }
+
+    @Transactional
+    public long revokePidCredentials(List<Long> masterTokenIDList) {
+        return revokePidCredentialsByPidMasterTokenIDs(masterTokenIDList);
     }
 
     public TokenStatus getLifecycleStatus(String tokenID) {
@@ -54,20 +84,32 @@ public class PidMasterTokenService {
         return status;
     }
 
-   @Transactional
-    public void revokePidMasterTokens(String walletInstanceReference) {
-        log.info("Revoking PID Master Tokens with wallet instance reference: {}", walletInstanceReference);
+    private void revokeOldPidMasterTokens(String pseudonym) {
+        List<Long> validMasterTokenIDList = adapter.findAllValidByPseudonym(pseudonym);
+        if (validMasterTokenIDList.size() > MAX_VALID_PMT) {
+            log.info("Revoking old PID Master Tokens for pseudonym");
 
-        // 1. Set Master Token status to INVALID and retrieve IDs
-        List<Long> masterTokenIDList = adapter.updateStatus(walletInstanceReference, LifecycleStatus.INVALID);
+            List<Long> masterTokenIDList =
+                adapter.invalidateStatus(validMasterTokenIDList.subList(MAX_VALID_PMT, validMasterTokenIDList.size()));
 
-        // 2. Performant bulk update of all associated lifecycles in the database
-        lifecycleAdapter.bulkUpdateStatus(masterTokenIDList, LifecycleStatus.INVALID);
+            revokePidCredentialsByPidMasterTokenIDs(masterTokenIDList);
+        }
+    }
 
-        // 3. Load all affected lifecycles for the status service
-        var affectedPidCredentials = lifecycleAdapter.findAllByPidMasterTokenIDs(masterTokenIDList);
+    @Transactional
+    public void revokePidMasterTokens(List<String> walletInstanceReferences) {
+        log.info("Revoking PID Master Tokens with wallet instance references: {}", walletInstanceReferences);
 
-        // 4. Inform status service
+        List<Long> masterTokenIDList = adapter.updateStatus(walletInstanceReferences, LifecycleStatus.INVALID);
+
+        revokePidCredentialsByPidMasterTokenIDs(masterTokenIDList);
+    }
+
+    private long revokePidCredentialsByPidMasterTokenIDs(List<Long> masterTokenIDList) {
+        var affectedPidCredentials = lifecycleAdapter.bulkUpdateStatusByPidMasterTokenIDs(masterTokenIDList, LifecycleStatus.INVALID);
+
         statusListServiceAdapter.updateStatus(affectedPidCredentials);
+
+        return affectedPidCredentials.size();
     }
 }

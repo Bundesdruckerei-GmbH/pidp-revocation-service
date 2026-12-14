@@ -29,6 +29,9 @@ public class TestCerts {
     public static final X509Certificate CHAIN_TRUST_ANCHOR = readCertificate("/certificates/chain/test_ca.cer");
     public static final Set<X509Certificate> CHAIN_TRUST_ANCHOR_SINGLETON_SET = Collections.singleton(CHAIN_TRUST_ANCHOR);
 
+    public static final X509Certificate CHAIN_PIDP_TRUST_ANCHOR = readCertificate("/certificates/cacert.pem");
+    public static final Set<X509Certificate> CHAIN_PIDP_TRUST_ANCHOR_SINGLETON_SET = Collections.singleton(CHAIN_PIDP_TRUST_ANCHOR);
+
     public static final List<X509Certificate> CHAIN_EXCLUDING_TRUST_ANCHOR = List.of(
         readCertificate("/certificates/chain/test_leaf.cer"),
         readCertificate("/certificates/chain/test_ca_sub.cer")
@@ -53,6 +56,18 @@ public class TestCerts {
 
     public static final X509Certificate EXPIRED_TRUST_ANCHOR = readCertificate("/certificates/invalid/test_expired_ca.cer");
     public static final X509Certificate EXPIRED_LEAF = readCertificate("/certificates/invalid/test_expired_leaf.cer");
+
+    public static final X509Certificate INVALID_VERSION_1 = readCertificate("/certificates/invalid/test_invalid_version_1.crt");
+    public static final X509Certificate INVALID_CRITICAL_EXT = readCertificate("/certificates/invalid/test_invalid_critical_ext.crt");
+
+    public static List<X509Certificate> readClientCertificate(String resourcePath) {
+        try {
+            var is = TestCerts.class.getResourceAsStream(resourcePath);
+            return CertificateFactory.getInstance("X.509").generateCertificates(is).stream().map(X509Certificate.class::cast).toList();
+        } catch (CertificateException e) {
+            throw new RuntimeException(e);
+        }
+    }
 
     private static X509Certificate readCertificate(String resourcePath) {
         try {

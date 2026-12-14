@@ -7,6 +7,7 @@ package de.bdr.pidp.revocation.shared.domain;
 import org.junit.jupiter.api.Test;
 
 import java.net.URI;
+import java.time.Instant;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -17,7 +18,8 @@ class StatusListRefTest {
         // Given
         URI uri = URI.create("https://bdr.de/status-list");
         int index = 1;
-        var statusListRef = new StatusListRef(uri, index);
+        var exp = Instant.now().plusSeconds(3600L);
+        var statusListRef = new StatusListRef(uri, index, exp);
 
         // When
         var generatedIdentifier = statusListRef.generateIdentifier();

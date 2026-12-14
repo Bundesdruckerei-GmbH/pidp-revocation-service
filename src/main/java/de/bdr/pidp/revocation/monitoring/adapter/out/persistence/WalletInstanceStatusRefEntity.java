@@ -4,9 +4,18 @@
  */
 package de.bdr.pidp.revocation.monitoring.adapter.out.persistence;
 
-import jakarta.persistence.*;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.Setter;
+
+import java.time.Instant;
 
 @Getter
 @Setter
@@ -25,6 +34,9 @@ public class WalletInstanceStatusRefEntity {
     @Column(name = "status_list_index", nullable = false)
     private int statusListIndex;
 
+    @Column(name = "expires_at", nullable = false)
+    private Instant expiresAt;
+
     @ManyToOne
     @JoinColumn(name = "status_list_reference_id", nullable = false)
     private StatusListRefEntity statusListRefEntity;
@@ -32,9 +44,14 @@ public class WalletInstanceStatusRefEntity {
     public WalletInstanceStatusRefEntity() {
     }
 
-    public WalletInstanceStatusRefEntity(String walletInstanceReference, int statusListIndex, StatusListRefEntity statusListRefEntity) {
+    public WalletInstanceStatusRefEntity(String walletInstanceReference, int statusListIndex, StatusListRefEntity statusListRefEntity, Instant expiresAt) {
         this.walletInstanceReference = walletInstanceReference;
         this.statusListIndex = statusListIndex;
         this.statusListRefEntity = statusListRefEntity;
+        this.expiresAt = expiresAt;
+    }
+
+    public boolean isExpired() {
+        return Instant.now().isAfter(expiresAt);
     }
 }

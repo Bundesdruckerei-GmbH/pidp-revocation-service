@@ -9,7 +9,7 @@ info:
   x-api-id: 9ce7ec1b-aaf4-4e07-8519-252ae2e1eff1
   x-audience: component-internal
   description: API for the status list service
-  version: 0.3.0
+  version: 0.5.0
 security:
   - ApiKeyAuth: []
 paths:
@@ -45,6 +45,17 @@ paths:
           format: int32
           minimum: 1
           default: 1
+      - name: expiration
+        in: query
+        description: >-
+          Expiration date-time of the credential the reference is allocated for.
+          Used to derive the status list expiration (max token lifetime + retention).
+          If omitted, the service applies a default.
+        required: false
+        schema:
+          type: string
+          format: date-time
+        example: "2027-03-15T12:00:00Z"
       - name: X-Api-Key
         in: header
         schema:
@@ -61,6 +72,32 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/UpdateStatusRequest'
+      responses:
+        default:
+          description: error occurred - see status code and error object for more information.
+          content:
+            "application/problem+json":
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "204":
+          description: Status successfully set
+      parameters:
+        - name: X-Api-Key
+          in: header
+          schema:
+            type: string
+  /status-lists/batch-update:
+    patch:
+      description: Sets a list of status reference to a given value
+      operationId: batchUpdateStatus
+      security:
+        - ApiKeyAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BatchUpdateStatusRequest'
       responses:
         default:
           description: error occurred - see status code and error object for more information.
@@ -120,6 +157,22 @@ components:
           format: int32
           minimum: 0
           maximum: 255
+    BatchUpdateStatusRequest:
+      type: object
+      required:
+        - statusListReferences
+        - value
+      properties:
+        statusListReferences:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/Reference'
+        value:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 255
     ErrorResponse:
       type: object
       required:
@@ -139,3 +192,7 @@ components:
             - UNSUPPORTED_MEDIA_TYPE
         message:
           type: string
+        unknownLists:
+          type: array
+          items:
+            type: string

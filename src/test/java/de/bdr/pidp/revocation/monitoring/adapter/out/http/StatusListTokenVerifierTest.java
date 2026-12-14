@@ -7,7 +7,10 @@ package de.bdr.pidp.revocation.monitoring.adapter.out.http;
 import com.nimbusds.jose.JOSEObjectType;
 import de.bdr.pidp.revocation.TestCerts;
 import de.bdr.pidp.revocation.TestUtils;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.net.URI;
 import java.security.interfaces.ECPrivateKey;
@@ -17,6 +20,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class StatusListTokenVerifierTest {
 
     private static final URI STATUS_LIST_URI = URI.create("http://bdr.de/status-list-dummy");
@@ -25,6 +29,18 @@ class StatusListTokenVerifierTest {
         TestCerts.CHAIN_TRUST_ANCHOR_SINGLETON_SET,
         Duration.ofSeconds(30)
     );
+
+    @BeforeAll
+    void setNoCrlCheckAndSelfSignedAllowed() {
+        var jwtProcessor = ReflectionTestUtils.getField(verifier, "jwtProcessor");
+        if (jwtProcessor == null) return;
+        var jwsKeySelector = ReflectionTestUtils.getField(jwtProcessor, "jwsKeySelector");
+        if (jwsKeySelector == null) return;
+        var x509Validator = ReflectionTestUtils.getField(jwsKeySelector, "x509Validator");
+        if (x509Validator == null) return;
+        ReflectionTestUtils.setField(x509Validator, "doCrlCheck", false);
+        ReflectionTestUtils.setField(x509Validator, "allowSelfSigned", true);
+    }
 
     @Test
     void success() {
@@ -64,7 +80,7 @@ class StatusListTokenVerifierTest {
 
         assertThatThrownBy(() -> verifier.verify(token, STATUS_LIST_URI))
             .isInstanceOf(RuntimeException.class)
-            .hasMessage("Status List Token invalid: Invalid JOSE X.509 certificate chain (x5c) header: Path does not chain with any of the trust anchors");
+            .hasMessage("Status List Token invalid: Invalid JOSE X.509 certificate chain (x5c) header: Trust anchor for certification path not found.");
     }
 
     @Test

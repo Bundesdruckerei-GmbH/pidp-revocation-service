@@ -30,7 +30,7 @@ class PidMasterTokenStatusAdapterIT {
 
     @Test
     void shouldInitLifecycle() {
-        var tokenInfo = new TokenInfo(UUID.randomUUID().toString(), UUID.randomUUID().toString(), Instant.parse("2050-05-07T10:00:00Z"));
+        var tokenInfo = new TokenInfo(UUID.randomUUID().toString(), UUID.randomUUID().toString(), UUID.randomUUID().toString(), Instant.parse("2050-05-07T10:00:00Z"));
         var walletInstanceRef = "9a16346e6ec4412f82eeac8758474e2b3235fabfad6c664bb346e903b3371668";
         adapter.initLifecycle(tokenInfo, walletInstanceRef);
 
@@ -43,7 +43,7 @@ class PidMasterTokenStatusAdapterIT {
 
     @Test
     void shouldInitLifecycleWithoutWIStatus() {
-        var tokenInfo = new TokenInfo(UUID.randomUUID().toString(), UUID.randomUUID().toString(), Instant.parse("2050-05-07T10:00:00Z"));
+        var tokenInfo = new TokenInfo(UUID.randomUUID().toString(), UUID.randomUUID().toString(), UUID.randomUUID().toString(), Instant.parse("2050-05-07T10:00:00Z"));
         adapter.initLifecycle(tokenInfo, null);
 
         var entry = repository.findAll().stream().filter(e -> e.getTokenID().equals(tokenInfo.tokenID())).findFirst();
@@ -56,19 +56,45 @@ class PidMasterTokenStatusAdapterIT {
     @Test
     void shouldThrowExceptionOnExistingEntry() {
         var tokenID = UUID.randomUUID().toString();
-        var tokenInfo = new TokenInfo(tokenID, "pseudo", Instant.parse("2050-05-07T10:00:00Z"));
-        var pmt = new PidMasterTokenStatusEntity(tokenID, "nym", Instant.parse("2042-05-07T10:00:00Z"));
+        var tokenInfo = new TokenInfo(tokenID, "pseudo", "client-ID", Instant.parse("2050-05-07T10:00:00Z"));
+        var pmt = new PidMasterTokenStatusEntity(tokenID, "nym", "client-ID", Instant.parse("2042-05-07T10:00:00Z"));
         repository.save(pmt);
 
         assertThatThrownBy(() -> adapter.initLifecycle(tokenInfo, null))
             .isInstanceOf(TokenIDAlreadyExistsException.class);
     }
 
+    @Test
+    void shouldUpdateStatusListRef() {
+        var tokenID = UUID.randomUUID().toString();
+        var pmt = new PidMasterTokenStatusEntity(tokenID, UUID.randomUUID().toString(), UUID.randomUUID().toString(), Instant.parse("2042-05-07T10:00:00Z"));
+        pmt.setWalletInstanceRef("refBeforeUpdate");
+        repository.save(pmt);
+
+        var updated = adapter.updateStatusListRef(tokenID, "refAfterUpdate");
+
+        assertThat(updated).isTrue();
+        var entry = repository.findAll().stream().filter(e -> e.getTokenID().equals(tokenID)).findFirst();
+        assertThat(entry).isPresent()
+            .get()
+            .extracting(PidMasterTokenStatusEntity::getWalletInstanceRef)
+            .isEqualTo("refAfterUpdate");
+    }
+
+    @Test
+    void shouldNotUpdateUnknownStatusListRef() {
+        var tokenID = UUID.randomUUID().toString();
+
+        var updated = adapter.updateStatusListRef(tokenID, "someValue");
+
+        assertThat(updated).isFalse();
+    }
+
     @ParameterizedTest
     @EnumSource(LifecycleStatus.class)
     void shouldFindLifecycleStatus(LifecycleStatus lifecycleStatus) {
         var tokenID = UUID.randomUUID().toString();
-        var pmt = new PidMasterTokenStatusEntity(tokenID, UUID.randomUUID().toString(), Instant.parse("2042-05-07T10:00:00Z"));
+        var pmt = new PidMasterTokenStatusEntity(tokenID, UUID.randomUUID().toString(), UUID.randomUUID().toString(), Instant.parse("2042-05-07T10:00:00Z"));
         pmt.setLifecycleStatus(lifecycleStatus);
         repository.save(pmt);
 

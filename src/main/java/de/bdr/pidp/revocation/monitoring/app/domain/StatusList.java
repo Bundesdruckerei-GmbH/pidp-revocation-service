@@ -9,8 +9,8 @@ import lombok.extern.slf4j.Slf4j;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.zip.InflaterInputStream;
 
 @Slf4j
@@ -20,7 +20,7 @@ public record StatusList(int bits, String lst) {
         this(jwt.bits(),  jwt.lst());
     }
 
-    public List<Integer> getRevokedIndexes() {
+    public Set<Integer> getRevokedIndexes() {
         var compressed = Base64URL.from(lst).decode();
         try (InflaterInputStream stream = new InflaterInputStream(new ByteArrayInputStream(compressed))) {
             byte[] statusList = stream.readAllBytes();
@@ -31,7 +31,7 @@ public record StatusList(int bits, String lst) {
             // bitmask with number of bits per status set to 1
             var mask = ((1 << bits) - 1);
 
-            var revokedIndexes = new ArrayList<Integer>();
+            var revokedIndexes = new LinkedHashSet<Integer>();
             // we interpret all index values != 0 as revoked
             for (int i = 0; i < listSize; i++) {
                 if (getIndexValue(i, mask, statusList) > 0) {

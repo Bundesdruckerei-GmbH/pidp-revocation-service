@@ -1,0 +1,70 @@
+#
+# Copyright 2024-2026 Bundesdruckerei GmbH
+# For the license see the accompanying file LICENSE.MD.
+#
+
+openapi: 3.0.3
+info:
+  x-api-id: 3ce551ac-d044-4da9-8141-f53b3aeae3b0
+  x-audience: component-internal
+  title: Emergency revocation of all PID Credentials and PID Master Tokens API
+  description: API for emergency revocation of all PID Credentials and PID Master Tokens
+  version: 0.1.0
+
+paths:
+  /pid-credential/revocation:
+    post:
+      summary: Start revocation of all PID Credentials and optionally all PID Master Tokens
+      description: |
+        Starts the revocation of all PID Credentials. Optionally, all PID Master Tokens will be revoked.
+        It returns the number of revoked PID Credentials and PID Master Tokens.
+        This operation may take some time, and all issued PID Credentials will become invalid.
+        This operation cannot be rolled back.
+      operationId: revokeAll
+      parameters:
+        - name: identity
+          in: header
+          description: identifier of the caller
+          schema:
+            type: string
+          required: true
+        - name: revoke-pmts
+          in: query
+          description: If true, both PID Credentials and PID Master Tokens are revoked. If false, only PID Credentials are revoked.
+          schema:
+            type: boolean
+          required: true
+      responses:
+        '202':
+          description: Revocation successfully started
+          content:
+            text/plain:
+              schema:
+                type: string
+        '401':
+          description: Unauthorized
+        default:
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+security:
+  - ApiKeyAuth: []
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-Api-Key
+      description: API key for authentication
+  schemas:
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+          example: "service not reachable"
+        details:
+          type: string
+          example: "status list service not reachable"

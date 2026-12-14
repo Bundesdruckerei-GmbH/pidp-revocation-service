@@ -5,6 +5,7 @@
 package de.bdr.pidp.revocation.lifecycle.adapter.out.persistence;
 
 import de.bdr.pidp.revocation.lifecycle.app.domain.CredentialInfo;
+import de.bdr.pidp.revocation.lifecycle.app.domain.ListInfo;
 import de.bdr.pidp.revocation.lifecycle.app.domain.PidCredentialLifecycleAlreadyExistsException;
 import de.bdr.pidp.revocation.lifecycle.app.domain.TokenNotFoundException;
 import org.jspecify.annotations.NullMarked;
@@ -48,16 +49,15 @@ public class PidCredentialLifecycleAdapter {
     }
 
     @Transactional
-    public void bulkUpdateStatus(List<Long> pidMasterTokenIDs, LifecycleStatus status) {
-        credentialRepo.updateStatusByPidMasterTokens(pidMasterTokenIDs, status.name());
+    public List<ListInfo> bulkUpdateStatusByPidMasterTokenIDs(List<Long> pidMasterTokenIDs, LifecycleStatus status) {
+        return credentialRepo.updateStatusByPidMasterTokens(pidMasterTokenIDs, status.name());
     }
 
-    public List<CredentialInfo> findAllByPidMasterTokenIDs(List<Long> pidMasterTokenIDs) {
-        return credentialRepo.findAllByMasterTokenStatus_IdIn(pidMasterTokenIDs).stream()
-            .map(entity -> new CredentialInfo(
-                entity.getExpirationTime(),
-                entity.getListID(),
-                entity.getListIndex()))
-            .toList();
+    public List<ListInfo> bulkUpdateStatus(List<Long> ids, LifecycleStatus status) {
+        return credentialRepo.updateStatusById(ids, status.name());
+    }
+
+    public List<Long> findAllValid(long limit) {
+        return credentialRepo.findAllValidAndNotExpired(limit);
     }
 }

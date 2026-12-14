@@ -8,9 +8,10 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Instant;
 import java.util.HexFormat;
 
-public record StatusListRef(URI uri, int index) {
+public record StatusListRef(URI uri, int index, Instant expires) {
 
     public String generateIdentifier() {
         MessageDigest md;

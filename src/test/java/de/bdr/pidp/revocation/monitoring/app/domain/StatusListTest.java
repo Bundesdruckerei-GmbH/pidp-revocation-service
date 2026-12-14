@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.util.List;
+import java.util.Set;
 import java.util.zip.DeflaterOutputStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -22,9 +22,9 @@ class StatusListTest {
         String lst = encodeAndCompress(data);
         StatusList token = new StatusList(1, lst);
 
-        List<Integer> revoked = token.getRevokedIndexes();
+        Set<Integer> revoked = token.getRevokedIndexes();
 
-        assertEquals(List.of(0, 2, 13, 14), revoked);
+        assertEquals(Set.of(0, 2, 13, 14), revoked);
     }
 
     @Test
@@ -43,8 +43,8 @@ class StatusListTest {
         String lst = encodeAndCompress(data);
         StatusList token = new StatusList(2, lst);
 
-        List<Integer> revoked = token.getRevokedIndexes();
-        assertEquals(List.of(1, 2, 3), revoked);
+        Set<Integer> revoked = token.getRevokedIndexes();
+        assertEquals(Set.of(1, 2, 3), revoked);
     }
 
     private String encodeAndCompress(byte[] data) throws IOException {

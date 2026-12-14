@@ -13,7 +13,7 @@ import com.nimbusds.jose.proc.DefaultJOSEObjectTypeVerifier;
 import com.nimbusds.jwt.SignedJWT;
 import com.nimbusds.jwt.proc.DefaultJWTProcessor;
 import com.nimbusds.jwt.proc.JWTProcessor;
-import de.bdr.pidp.revocation.shared.domain.RevocationServerException;
+import de.bdr.pidp.revocation.monitoring.adapter.out.trust.TrustAnchorProvider;
 import de.bdr.pidp.revocation.shared.jwt.StatusList;
 import de.bdr.pidp.revocation.shared.jwt.X5CJWSKeySelector;
 import org.jspecify.annotations.Nullable;
@@ -24,7 +24,6 @@ import org.springframework.stereotype.Component;
 import java.net.URI;
 import java.security.cert.X509Certificate;
 import java.time.Duration;
-import java.util.Collections;
 import java.util.Set;
 
 @Component
@@ -35,8 +34,8 @@ public class StatusListTokenVerifier {
     private final Set<X509Certificate> trustAnchors;
 
     @Autowired
-    public StatusListTokenVerifier(@Value("${revocation.time-tolerance}") Duration timeTolerance) {
-        this(Collections.emptySet(), timeTolerance);
+    public StatusListTokenVerifier(@Value("${revocation.time-tolerance}") Duration timeTolerance, TrustAnchorProvider trustAnchorProvider) {
+        this(trustAnchorProvider.getTrustAnchors(), timeTolerance);
     }
 
     public StatusListTokenVerifier(Set<X509Certificate> trustAnchors, Duration timeTolerance) {
@@ -51,9 +50,9 @@ public class StatusListTokenVerifier {
         try {
             jwtProcessor.process(statusListToken, ctx);
         } catch (BadJOSEException | KeySourceException e) {
-            throw new RevocationServerException("Status List Token invalid: " + e.getMessage(), e);
+            throw new StatusListInvalidException("Status List Token invalid: " + e.getMessage(), e);
         } catch (JOSEException e) {
-            throw new RevocationServerException("Status List Token invalid", e);
+            throw new StatusListInvalidException("Status List Token invalid", e);
         }
 
         return new StatusListValues(

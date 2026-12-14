@@ -42,7 +42,7 @@ class PidCredentialControllerIT {
     @Autowired
     private PidMasterTokenStatusRepository pidMasterTokenStatusRepository;
 
-    @Value("${revocation.api-key}")
+    @Value("${revocation.api-keys.default-api-key}")
     private String apiKey;
 
     @Test
@@ -204,7 +204,7 @@ class PidCredentialControllerIT {
     }
 
     private void initPidMasterTokenStatus(String pidMasterTokenStatusID) {
-        var entity = new PidMasterTokenStatusEntity(pidMasterTokenStatusID, UUID.randomUUID().toString(), Instant.parse("2050-05-07T10:00:00Z"));
+        var entity = new PidMasterTokenStatusEntity(pidMasterTokenStatusID, UUID.randomUUID().toString(), UUID.randomUUID().toString(), Instant.parse("2050-05-07T10:00:00Z"));
         pidMasterTokenStatusRepository.save(entity);
     }
 }

@@ -5,7 +5,6 @@
 package de.bdr.pidp.revocation.monitoring.adapter.out.http;
 
 import de.bdr.pidp.revocation.monitoring.app.domain.StatusList;
-import de.bdr.pidp.revocation.shared.domain.RevocationServerException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -14,17 +13,14 @@ import org.springframework.core.io.Resource;
 import org.springframework.http.HttpMethod;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.client.MockRestServiceServer;
-import org.springframework.web.client.HttpClientErrorException;
 
 import java.io.IOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 
 import static de.bdr.pidp.revocation.monitoring.adapter.out.http.WalletStatusListProviderAdapter.STATUS_LIST_TOKEN_MEDIA_TYPE;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
@@ -66,8 +62,9 @@ class WalletStatusListProviderAdapterTest {
         StatusList result = adapter.fetchStatusList(ANY_URI);
 
         // Assert
-        assertNotNull(result);
-        assertEquals(new StatusList(statusListValues.statusList()), result);
+        assertThat(result)
+            .isNotNull()
+            .isEqualTo(new StatusList(statusListValues.statusList()));
 
         mockServer.verify();
     }
@@ -80,9 +77,9 @@ class WalletStatusListProviderAdapterTest {
             .andRespond(withSuccess("some-jwt", APPLICATION_JSON));
 
         // Act & Assert
-        RevocationServerException exception = assertThrows(RevocationServerException.class,
-            () -> adapter.fetchStatusList(ANY_URI));
-        assertTrue(exception.getMessage().contains("Invalid Content-Type"));
+        assertThatThrownBy(() -> adapter.fetchStatusList(ANY_URI))
+            .isInstanceOf(StatusListInvalidException.class)
+            .hasMessageContaining("Invalid Content-Type");
         mockServer.verify();
     }
 
@@ -94,9 +91,9 @@ class WalletStatusListProviderAdapterTest {
             .andRespond(withSuccess("", STATUS_LIST_TOKEN_MEDIA_TYPE));
 
         // Act & Assert
-        RevocationServerException exception = assertThrows(RevocationServerException.class,
-            () -> adapter.fetchStatusList(ANY_URI));
-        assertTrue(exception.getMessage().contains("Response body is empty"));
+        assertThatThrownBy(() -> adapter.fetchStatusList(ANY_URI))
+            .isInstanceOf(StatusListInvalidException.class)
+            .hasMessageContaining("Status list response body is empty");
         mockServer.verify();
     }
 
@@ -108,8 +105,9 @@ class WalletStatusListProviderAdapterTest {
             .andRespond(withSuccess("not-a-jwt", STATUS_LIST_TOKEN_MEDIA_TYPE));
 
         // Act & Assert
-        RevocationServerException exception = assertThrows(RevocationServerException.class, () -> adapter.fetchStatusList(ANY_URI));
-        assertTrue(exception.getMessage().startsWith("Error while fetching status list"));
+        assertThatThrownBy(() -> adapter.fetchStatusList(ANY_URI))
+            .isInstanceOf(StatusListInvalidException.class)
+            .hasMessageStartingWith("Malformed JWT");
         mockServer.verify();
     }
 
@@ -121,7 +119,9 @@ class WalletStatusListProviderAdapterTest {
             .andRespond(withResourceNotFound());
 
         // Act & Assert
-        assertThrows(HttpClientErrorException.class, () -> adapter.fetchStatusList(ANY_URI));
+        assertThatThrownBy(() -> adapter.fetchStatusList(ANY_URI))
+            .isInstanceOf(StatusListInvalidException.class)
+            .hasMessageContaining("Status list request rejected");
         mockServer.verify();
     }
 

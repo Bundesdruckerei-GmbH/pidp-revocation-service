@@ -9,7 +9,7 @@ info:
   x-audience: component-internal
   title: PID Master Token Lifecycle API
   description: API for managing the lifecycle status of PID Master Tokens
-  version: 0.2.0
+  version: 0.4.0
 
 paths:
   /pid-master-token/lifecycle:
@@ -20,6 +20,7 @@ paths:
         - Unique ID
         - Expiration date & time
         - Pseudonym
+        - Client ID
         - Wallet instance status list reference
       operationId: submitTokenInfo
       requestBody:
@@ -70,6 +71,45 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /pid-master-token/{tokenID}/lifecycle/status-list-ref:
+    patch:
+      summary: Update PID Master Token status list reference
+      description: |
+        Updates the wallet instance status list reference associated with a PID Master Token.
+      operationId: updateTokenStatusListRef
+      parameters:
+        - name: tokenID
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Unique identifier for the Token
+          example: "550e8400-e29b-41d4-a716-446655440000"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StatusListRef'
+      responses:
+        '200':
+          description: Status list reference updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatusListRef'
+        '400':
+          description: Invalid input data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Lifecycle for tokenID not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 security:
   - ApiKeyAuth: []
 components:
@@ -86,6 +126,7 @@ components:
         - tokenID
         - expiration
         - pseudonym
+        - clientID
         # statusListRef is optional for now, but will become required later
       properties:
         tokenID:
@@ -101,21 +142,33 @@ components:
           type: string
           description: Pseudonym associated with the token
           example: "user_12345"
+        clientID:
+          type: string
+          description: Client ID of the wallet instance
+          example: "634210ba-a876-11f1-a2f8-00155d0dcd61"
         statusListRef:
-          type: object
-          description: Wallet instance status list reference associated with the PID Master Token
-          required:
-            - uri
-            - index
-          properties:
-            uri:
-              type: string
-              format: uri
-              description: Status list URI
-            index:
-              type: integer
-              description: Index in the status list
-              example: 15
+          $ref: '#/components/schemas/StatusListRef'
+    StatusListRef:
+      type: object
+      description: Wallet instance status list reference
+      required:
+        - uri
+        - index
+        - expiration
+      properties:
+        uri:
+          type: string
+          format: uri
+          description: Status list URI
+        index:
+          type: integer
+          description: Index in the status list
+          example: 15
+        expiration:
+          type: string
+          format: date-time
+          description: Expiration date and time of the status list reference in ISO 8601 format
+          example: "2026-12-31T23:59:59Z"
     TokenStatus:
       type: object
       required:

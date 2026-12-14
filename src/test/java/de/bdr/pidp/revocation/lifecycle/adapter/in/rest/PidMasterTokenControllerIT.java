@@ -19,6 +19,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -39,7 +40,7 @@ class PidMasterTokenControllerIT {
     @Autowired
     private PidMasterTokenStatusRepository repository;
 
-    @Value("${revocation.api-key}")
+    @Value("${revocation.api-keys.default-api-key}")
     private String apiKey;
 
     @Nested
@@ -114,7 +115,7 @@ class PidMasterTokenControllerIT {
         }
 
         @ParameterizedTest
-        @ValueSource(strings = {"tokenID", "expiration", "pseudonym"})
+        @ValueSource(strings = {"tokenID", "expiration", "pseudonym", "clientID"})
         void shouldFailWithMissingRequiredParameter(String missingParameter) {
             var requestBody = buildRequestBody();
             requestBody.remove(missingParameter);
@@ -161,9 +162,11 @@ class PidMasterTokenControllerIT {
             body.put("tokenID", UUID.randomUUID().toString());
             body.put("expiration", "2050-05-07T10:00:00Z");
             body.put("pseudonym", UUID.randomUUID().toString());
+            body.put("clientID", "client-ID");
             var status = body.putObject("statusListRef");
             status.put("uri", "https://bdr.de/status-list");
             status.put("index", 10);
+            status.put("expiration", "2026-12-30T22:00:00+01:00");
             return body;
         }
 
@@ -172,12 +175,57 @@ class PidMasterTokenControllerIT {
             body.put("tokenID", UUID.randomUUID().toString());
             body.put("expiration", "2050-05-07T10:00:00Z");
             body.put("pseudonym", UUID.randomUUID().toString());
+            body.put("clientID", "client-ID");
             return body;
         }
     }
 
     @Nested
-    class fetchTokenStatus {
+    class UpdateStatusListRef {
+
+        @Test
+        void shouldUpdateStatusListRef() {
+            var tokenID = initLifecycle();
+
+            given()
+                .port(port)
+            .when()
+                .header("X-Api-Key", apiKey)
+                .body("{\"uri\":\"http://bdr.de/status\",\"index\":10,\"expiration\":\"2040-05-07T10:00:00Z\"}")
+                .contentType(MediaType.APPLICATION_JSON_VALUE)
+                .patch("/pid-master-token/{tokenID}/lifecycle/status-list-ref", tokenID)
+            .then()
+                .statusCode(HttpStatus.OK.value())
+                .body("uri", Matchers.equalTo("http://bdr.de/status"))
+                .body("index", Matchers.equalTo(10))
+                .body("expiration", Matchers.equalTo("2040-05-07T10:00:00Z"));
+        }
+
+        @Test
+        void shouldThrowOnUnknownTokenID() {
+            var tokenID = "somethingThatDoesNotExist";
+
+            given()
+                .port(port)
+            .when()
+                .header("X-Api-Key", apiKey)
+                .body("{\"uri\":\"http://bdr.de/status\",\"index\":10,\"expiration\":\"2040-05-07T10:00:00Z\"}")
+                .contentType(MediaType.APPLICATION_JSON_VALUE)
+                .patch("/pid-master-token/{tokenID}/lifecycle/status-list-ref", tokenID)
+            .then()
+                .statusCode(HttpStatus.NOT_FOUND.value());
+        }
+
+        private String initLifecycle() {
+            var tokenID = UUID.randomUUID().toString();
+            var entity = new PidMasterTokenStatusEntity(tokenID, UUID.randomUUID().toString(), UUID.randomUUID().toString(), Instant.parse("2050-05-07T10:00:00Z"));
+            repository.save(entity);
+            return tokenID;
+        }
+    }
+
+    @Nested
+    class FetchTokenStatus {
 
         @Test
         void shouldFetchValidTokenStatus() {
@@ -241,14 +289,14 @@ class PidMasterTokenControllerIT {
 
         private String initLifecycleValid() {
             var tokenID = UUID.randomUUID().toString();
-            var entity = new PidMasterTokenStatusEntity(tokenID, UUID.randomUUID().toString(), Instant.parse("2050-05-07T10:00:00Z"));
+            var entity = new PidMasterTokenStatusEntity(tokenID, UUID.randomUUID().toString(), UUID.randomUUID().toString(), Instant.parse("2050-05-07T10:00:00Z"));
             repository.save(entity);
             return tokenID;
         }
 
         private String initLifecycleInvalid() {
             var tokenID = UUID.randomUUID().toString();
-            var entity = new PidMasterTokenStatusEntity(tokenID, UUID.randomUUID().toString(), Instant.parse("2050-05-07T10:00:00Z"));
+            var entity = new PidMasterTokenStatusEntity(tokenID, UUID.randomUUID().toString(), UUID.randomUUID().toString(), Instant.parse("2050-05-07T10:00:00Z"));
             entity.setLifecycleStatus(LifecycleStatus.INVALID);
             repository.save(entity);
             return tokenID;

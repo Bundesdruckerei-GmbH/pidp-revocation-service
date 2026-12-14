@@ -6,12 +6,15 @@ package de.bdr.pidp.revocation.monitoring.adapter.out.persistence;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.ColumnTransformer;
 
 import java.net.URI;
 
@@ -29,10 +32,23 @@ public class StatusListRefEntity {
     @Column(name = "uri", nullable = false)
     private URI uri;
 
+    @Column(name = "status", nullable = false)
+    @Enumerated(EnumType.STRING)
+    @ColumnTransformer(write = "?::status_list_ref_status")
+    private StatusListRefStatus status = StatusListRefStatus.ACTIVE;
+
     public StatusListRefEntity() {
     }
 
     public StatusListRefEntity(URI uri) {
         this.uri = uri;
+    }
+
+    public void suspend() {
+        status = StatusListRefStatus.SUSPENDED;
+    }
+
+    public boolean isSuspended() {
+        return status == StatusListRefStatus.SUSPENDED;
     }
 }

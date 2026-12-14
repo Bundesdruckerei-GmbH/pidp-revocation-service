@@ -1,0 +1,26 @@
+{
+  "$id": "1a4fc0f3-4f27-4b34-b42b-b921201c2f05",
+  "$schema": "http://json-schema.org/schema#",
+  "title": "WalletInstancesRevocation",
+  "version": "0.1.0",
+  "description": "Message with a list of revoked wallet instances",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "walletInstanceReferences": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "List of revoked wallet instance references"
+    },
+    "verificationRunID": {
+      "type": "integer",
+      "description": "ID of the verification run"
+    }
+  },
+  "required": [
+    "walletInstanceReferences",
+    "verificationRunID"
+  ]
+}

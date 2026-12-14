@@ -9,5 +9,5 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.List;
 
 public interface ProcessedWalletStatusListTokenRepository extends JpaRepository<ProcessedWalletStatusListTokenEntity, Long> {
-    List<ProcessedWalletStatusListTokenEntity> findAllByVerificationRunID(String verificationRunID);
+    void deleteAllByStatusListRefEntityIn(List<StatusListRefEntity> statusListRefEntities);
 }

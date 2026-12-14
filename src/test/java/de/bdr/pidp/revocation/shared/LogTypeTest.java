@@ -4,31 +4,32 @@
  */
 package de.bdr.pidp.revocation.shared;
 
+import de.bdr.pidp.revocation.util.log.LogEvents;
+import de.bdr.pidp.revocation.util.log.TestLogEvents;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.StringUtils;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.parallel.Isolated;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
-import org.springframework.boot.test.system.CapturedOutput;
-import org.springframework.boot.test.system.OutputCaptureExtension;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 @Slf4j
-@ExtendWith(OutputCaptureExtension.class)
 @Isolated
+@LogEvents(LogTypeTest.class)
 class LogTypeTest {
 
     @ParameterizedTest
     @EnumSource(LogType.Value.class)
-    void logWithLogType(LogType.Value logType, CapturedOutput output) {
+    void logWithLogType(LogType.Value logType, TestLogEvents.Capturer capturer) {
         try (var _ = LogType.mdcContext(logType)) {
             log.info("log type test");
         }
         log.info("log type test");
 
-        assertThat(output).containsOnlyOnce("logType=" + logType.getName());
-        assertThat(StringUtils.countMatches(output, "log type test")).isEqualTo(2);
+        assertThat(capturer.events())
+            .hasSize(2)
+            .allSatisfy(e -> assertThat(e.getFormattedMessage()).isEqualTo("log type test"))
+            .filteredOn(TestLogEvents.hasMDCProperty(LogType.MDC_KEY, logType.getName()))
+            .hasSize(1);
     }
 }

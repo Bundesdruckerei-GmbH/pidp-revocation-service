@@ -16,6 +16,7 @@ import java.net.URI;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -77,24 +78,6 @@ class PidCredentialLifecycleAdapterIT {
     }
 
     @Test
-    void shouldFindAllByPidMasterTokenIDs() {
-        var pidMasterToken = UUID.randomUUID().toString();
-        var masterTokenEntity = initPidMasterTokenStatus(pidMasterToken);
-
-        var info1 = createRandomCredentialInfo();
-        var info2 = createRandomCredentialInfo();
-
-        savePidCredentialEntity(info1, masterTokenEntity);
-        savePidCredentialEntity(info2, masterTokenEntity);
-
-        var result = adapter.findAllByPidMasterTokenIDs(List.of(masterTokenEntity.getId()));
-
-        assertThat(result).hasSize(2);
-        assertThat(result).extracting(CredentialInfo::uri)
-            .containsExactlyInAnyOrder(info1.uri(), info2.uri());
-    }
-
-    @Test
     void shouldBulkUpdateStatus() {
         var pidMasterToken = UUID.randomUUID().toString();
         var masterTokenEntity = initPidMasterTokenStatus(pidMasterToken);
@@ -107,11 +90,12 @@ class PidCredentialLifecycleAdapterIT {
         savePidCredentialEntity(info2, masterTokenEntity);
         savePidCredentialEntity(info3, masterTokenEntity);
 
-        adapter.bulkUpdateStatus(List.of(masterTokenEntity.getId()), LifecycleStatus.INVALID);
+        adapter.bulkUpdateStatusByPidMasterTokenIDs(List.of(masterTokenEntity.getId()), LifecycleStatus.INVALID);
 
-        var updatedEntries = repository.findAllByMasterTokenStatus_IdIn(List.of(masterTokenEntity.getId()));
+        var updatedEntries = repository.findAll().stream()
+            .filter(p -> Objects.equals(p.getMasterTokenStatus().getId(), masterTokenEntity.getId())).toList();
         assertThat(updatedEntries).hasSize(3).allSatisfy(entity -> {
-            assertThat(entity.getMasterTokenStatus()).isEqualTo(masterTokenEntity);
+            assertThat(entity.getMasterTokenStatus().getId()).isEqualTo(masterTokenEntity.getId());
             assertThat(entity.getListID()).isIn(info1.uri(), info2.uri(), info3.uri());
             assertThat(entity.getStatus()).isEqualTo(LifecycleStatus.INVALID);
         });
@@ -126,7 +110,7 @@ class PidCredentialLifecycleAdapterIT {
     }
 
     private PidMasterTokenStatusEntity initPidMasterTokenStatus(String pidMasterTokenStatusID) {
-        var entity = new PidMasterTokenStatusEntity(pidMasterTokenStatusID, UUID.randomUUID().toString(), Instant.parse("2050-05-07T10:00:00Z"));
+        var entity = new PidMasterTokenStatusEntity(pidMasterTokenStatusID, UUID.randomUUID().toString(), UUID.randomUUID().toString(), Instant.parse("2050-05-07T10:00:00Z"));
         return pidMasterTokenStatusRepository.save(entity);
     }
 }

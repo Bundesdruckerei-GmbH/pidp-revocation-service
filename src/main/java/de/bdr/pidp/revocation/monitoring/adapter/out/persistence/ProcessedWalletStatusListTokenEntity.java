@@ -6,6 +6,8 @@ package de.bdr.pidp.revocation.monitoring.adapter.out.persistence;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -15,7 +17,9 @@ import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.ColumnTransformer;
 import org.hibernate.annotations.Type;
+import org.jspecify.annotations.Nullable;
 
 @Getter
 @Setter
@@ -39,9 +43,29 @@ public class ProcessedWalletStatusListTokenEntity {
     @Type(CustomIntArrayType.class)
     private Integer[] revokedIndexes;
 
-    public ProcessedWalletStatusListTokenEntity(String verificationRunID, StatusListRefEntity statusListRefEntity, Integer[] revokedIndexes) {
-        this.verificationRunID = verificationRunID;
-        this.statusListRefEntity = statusListRefEntity;
-        this.revokedIndexes = revokedIndexes;
+    @Column(name = "processing_status", nullable = false)
+    @Enumerated(EnumType.STRING)
+    @ColumnTransformer(write = "?::processing_status")
+    private ProcessingStatus processingStatus = ProcessingStatus.SUCCESS;
+
+    @Column(name = "error_detail")
+    @Nullable
+    private String errorDetail;
+
+    public static ProcessedWalletStatusListTokenEntity success(String verificationRunID, StatusListRefEntity statusListRefEntity, Integer[] revokedIndexes) {
+        var entity = new ProcessedWalletStatusListTokenEntity();
+        entity.setVerificationRunID(verificationRunID);
+        entity.setStatusListRefEntity(statusListRefEntity);
+        entity.setRevokedIndexes(revokedIndexes);
+        return entity;
+    }
+
+    public static ProcessedWalletStatusListTokenEntity error(String verificationRunID, StatusListRefEntity statusListRefEntity, String errorDetail) {
+        var entity = new ProcessedWalletStatusListTokenEntity();
+        entity.setVerificationRunID(verificationRunID);
+        entity.setStatusListRefEntity(statusListRefEntity);
+        entity.setProcessingStatus(ProcessingStatus.ERROR);
+        entity.setErrorDetail(errorDetail);
+        return entity;
     }
 }

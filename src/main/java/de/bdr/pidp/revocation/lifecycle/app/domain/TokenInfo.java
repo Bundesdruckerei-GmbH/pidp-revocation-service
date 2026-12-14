@@ -6,5 +6,5 @@ package de.bdr.pidp.revocation.lifecycle.app.domain;
 
 import java.time.Instant;
 
-public record TokenInfo(String tokenID, String pseudonym, Instant expiration) {
+public record TokenInfo(String tokenID, String pseudonym, String clientID, Instant expiration) {
 }

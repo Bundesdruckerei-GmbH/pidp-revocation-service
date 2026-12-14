@@ -11,7 +11,7 @@ spring:
     username: <DB_USERNAME>
     password: <DB_PASSWORD>
     hikari:
-      maximum-pool-size: 3
+      minimum-idle: 3
   jpa:
     database-platform: org.hibernate.dialect.PostgreSQLDialect
     properties:
@@ -19,6 +19,22 @@ spring:
         ddl-auto: none
         boot:
           allow_jdbc_metadata_access: false
+    open-in-view: false
+  batch:
+    jdbc:
+      initialize-schema: always
+      table-prefix: batch.BATCH_
+    job:
+      enabled: false
+  rabbitmq:
+    addresses: <ADDRESSES>
+    username: <USERNAME>
+    password: <PASSWORD>
+    virtual-host: <HOSTNAME>
+    listener:
+      simple:
+        acknowledge-mode: manual
+        default-requeue-rejected: true
   sql:
     init:
       mode: never
@@ -26,6 +42,9 @@ spring:
     compose:
       skip:
         in-tests: false
+  http:
+    clients:
+      connect-timeout: 10s
 
 server:
   servlet:
@@ -33,6 +52,7 @@ server:
   max-http-request-header-size: 16000
   tomcat:
     max-http-response-header-size: 16000
+  port: 8080
 
 management:
   server:
@@ -55,12 +75,44 @@ management:
     metrics:
       export:
         enabled: true
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http:
+          server:
+            requests: true
 
 revocation:
-  api-key: <API_KEY>
+  api-keys:
+    default-api-key: <API_KEY>
+    internal:
+      api-key: <API_KEY>
+      path-prefix: <PREFIX>
+      port: 8000
   time-tolerance: 30s
+  monitoring:
+    trust:
+      trust-anchors:
+        - <ANCHOR>
+    status-list-batch:
+      size: 10
+      back-off: [1s, 5s, 15s]
+  batch:
+    datasource:
+      url: <URL>
+      username: <USERNAME>
+      password: <PASSWORD>
+      hikari:
+        maximum-pool-size: 3
+        schema: batch
 
 statuslistservice:
   restclient:
-    api-base-path: http://localhost:8085
+    api-base-path: http://localhost
     api-key: <API_KEY>
+logging:
+  pattern:
+    # logging.structured.format.console=logstash from bop profile suppresses logging.pattern.console so this does not affect the JSON logging
+    console: "%d{HH:mm:ss.SSS} [%thread] %-5level %X %logger - %msg%n"
+  level:
+    org.springframework.boot.docker.compose.core.DockerCli: WARN

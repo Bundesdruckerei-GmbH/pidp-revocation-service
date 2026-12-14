@@ -4,16 +4,16 @@
  */
 package de.bdr.pidp.revocation.lifecycle.app.service;
 
+import ch.qos.logback.classic.Level;
 import de.bdr.pidp.revocation.lifecycle.adapter.out.persistence.PidCredentialLifecycleAdapter;
+import de.bdr.pidp.revocation.lifecycle.adapter.out.rest.StatusListServiceAdapter;
 import de.bdr.pidp.revocation.lifecycle.app.domain.CredentialInfo;
 import de.bdr.pidp.revocation.lifecycle.app.domain.PidCredentialLifecycleAlreadyExistsException;
 import de.bdr.pidp.revocation.lifecycle.app.domain.PidMasterTokenNotExistException;
 import de.bdr.pidp.revocation.lifecycle.app.domain.TokenNotFoundException;
+import de.bdr.pidp.revocation.util.log.LogEvents;
+import de.bdr.pidp.revocation.util.log.TestLogEvents;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.junit.jupiter.api.parallel.Isolated;
-import org.springframework.boot.test.system.CapturedOutput;
-import org.springframework.boot.test.system.OutputCaptureExtension;
 
 import java.net.URI;
 import java.time.Instant;
@@ -28,15 +28,14 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
-@ExtendWith(OutputCaptureExtension.class)
-@Isolated
 class PidCredentialServiceTest {
 
     private final PidCredentialLifecycleAdapter adapterMock = mock(PidCredentialLifecycleAdapter.class);
-    private final PidCredentialService subject = new PidCredentialService(adapterMock);
+    private final StatusListServiceAdapter statusListServiceAdapterMock = mock(StatusListServiceAdapter.class);
+    private final PidCredentialService subject = new PidCredentialService(adapterMock, statusListServiceAdapterMock);
 
     @Test
-    void shouldinitPidCredencialLifecycle() {
+    void shouldInitPidCredentialLifecycle() {
         CredentialInfo credentialInfo = new CredentialInfo(Instant.parse("2050-05-07T10:00:00Z"), URI.create("https://bdr.de/statusList/" + UUID.randomUUID()), 1);
         String pidMasterTokenID = UUID.randomUUID().toString();
         assertThatNoException().isThrownBy(() -> subject.initPidCredentialLifecycle(pidMasterTokenID, List.of(credentialInfo)));
@@ -46,7 +45,7 @@ class PidCredentialServiceTest {
     }
 
     @Test
-    void shouldinitPidCredencialLifecycleToInvalidWhenExpired() {
+    void shouldInitPidCredentialLifecycleToInvalidWhenExpired() {
         CredentialInfo credentialInfo = new CredentialInfo(Instant.parse("2026-01-01T10:00:00Z"), URI.create("https://bdr.de/statusList/" + UUID.randomUUID()), 1);
         String pidMasterTokenID = UUID.randomUUID().toString();
         assertThatNoException().isThrownBy(() -> subject.initPidCredentialLifecycle(pidMasterTokenID, List.of(credentialInfo)));
@@ -67,7 +66,8 @@ class PidCredentialServiceTest {
     }
 
     @Test
-    void shouldLogSecurityLogWhenPidCredentialLifecycleAlreadyExists(CapturedOutput output) {
+    @LogEvents(PidCredentialService.class)
+    void shouldLogSecurityLogWhenPidCredentialLifecycleAlreadyExists(TestLogEvents.Capturer capturer) {
         doThrow(PidCredentialLifecycleAlreadyExistsException.class).when(adapterMock).initPidCredentialLifeCycle(any(), any());
 
         CredentialInfo credentialInfo = new CredentialInfo(Instant.parse("2050-05-07T10:00:00Z"), URI.create("https://bdr.de/statusList/" + UUID.randomUUID()), 1);
@@ -76,6 +76,10 @@ class PidCredentialServiceTest {
         assertThatThrownBy(() -> subject.initPidCredentialLifecycle(pidMasterTokenID, credentialInfoList))
             .isInstanceOf(PidCredentialLifecycleAlreadyExistsException.class);
 
-        assertThat(output.getOut()).contains("logType=security", "Lifecycle initialization for existing PID credential attempted");
+        assertThat(capturer.events()).anySatisfy(e -> {
+            assertThat(e.getFormattedMessage()).contains("Lifecycle initialization for existing PID credential attempted");
+            assertThat(e.getLevel()).isEqualTo(Level.ERROR);
+            assertThat(e).matches(TestLogEvents.hasMDCProperty("logType", "security"));
+        });
     }
 }

@@ -5,17 +5,19 @@
 package de.bdr.pidp.revocation.lifecycle.adapter.out.rest;
 
 import de.bdr.pidp.revocation.lifecycle.adapter.out.rest.api.DefaultApi;
-import de.bdr.pidp.revocation.lifecycle.adapter.out.rest.api.model.UpdateStatusRequest;
-import de.bdr.pidp.revocation.lifecycle.app.domain.CredentialInfo;
+import de.bdr.pidp.revocation.lifecycle.adapter.out.rest.api.model.BatchUpdateStatusRequestDTO;
+import de.bdr.pidp.revocation.lifecycle.app.domain.ListInfo;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClientResponseException;
+import tools.jackson.databind.json.JsonMapper;
 
-import java.net.URI;
-import java.time.Instant;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
 
@@ -30,8 +32,14 @@ class StatusListServiceAdapterTest {
     @Mock
     DefaultApi statusListServiceClient;
 
-    @InjectMocks
+    private final JsonMapper jsonMapper = new JsonMapper();
+
     StatusListServiceAdapter statusListServiceAdapter;
+
+    @BeforeEach
+    void setUp() {
+        statusListServiceAdapter = new StatusListServiceAdapter(statusListServiceClient, jsonMapper);
+    }
 
     @Test
     void itWorks() {
@@ -39,14 +47,30 @@ class StatusListServiceAdapterTest {
     }
 
     @Test
+    void itNotThrowsWhenListNotFoundAtSLS() {
+        List<ListInfo> credentialInfos = getCredentialInfos();
+        var listUri = credentialInfos.getFirst().listID();
+        var msg = """
+            {
+            "code":"NO_SUCH_LIST",
+            "message":"Missing list config %1$s",
+            "unknownLists":["%1$s"]
+            }""".formatted(listUri);
+        HttpClientErrorException e = new HttpClientErrorException(
+            HttpStatus.BAD_REQUEST, "Bad Request", msg.getBytes(StandardCharsets.UTF_8), null);
+        doThrow(e).when(statusListServiceClient).batchUpdateStatus(any(BatchUpdateStatusRequestDTO.class));
+        assertThatNoException().isThrownBy(() -> statusListServiceAdapter.updateStatus(credentialInfos));
+    }
+
+    @Test
     void itThrowsOnInvalidParameters() {
-        doThrow(RestClientResponseException.class).when(statusListServiceClient).updateStatus(any(UpdateStatusRequest.class));
+        doThrow(RestClientResponseException.class).when(statusListServiceClient).batchUpdateStatus(any(BatchUpdateStatusRequestDTO.class));
         var issuance = getCredentialInfos();
         assertThatThrownBy(() -> statusListServiceAdapter.updateStatus(issuance))
             .isInstanceOf(RestClientResponseException.class);
     }
 
-    private List<CredentialInfo> getCredentialInfos() {
-        return List.of(new CredentialInfo(Instant.parse("2050-05-07T10:00:00Z"), URI.create("https://bdr.de/statusList/" + UUID.randomUUID()), 1));
+    private List<ListInfo> getCredentialInfos() {
+        return List.of(new ListInfo("https://bdr.de/statusList/" + UUID.randomUUID(), 1));
     }
 }

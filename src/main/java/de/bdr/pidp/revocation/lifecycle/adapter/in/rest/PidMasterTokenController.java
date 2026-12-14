@@ -6,6 +6,7 @@ package de.bdr.pidp.revocation.lifecycle.adapter.in.rest;
 
 import de.bdr.pidp.revocation.lifecycle.adapter.in.rest.api.PidMasterTokenApi;
 import de.bdr.pidp.revocation.lifecycle.adapter.in.rest.api.model.ErrorResponseDTO;
+import de.bdr.pidp.revocation.lifecycle.adapter.in.rest.api.model.StatusListRefDTO;
 import de.bdr.pidp.revocation.lifecycle.adapter.in.rest.api.model.TokenInfoDTO;
 import de.bdr.pidp.revocation.lifecycle.adapter.in.rest.api.model.TokenStatusDTO;
 import de.bdr.pidp.revocation.lifecycle.app.domain.TokenIDAlreadyExistsException;
@@ -31,18 +32,31 @@ class PidMasterTokenController implements PidMasterTokenApi {
         var pmt = new TokenInfo(
             tokenInfo.getTokenID(),
             tokenInfo.getPseudonym(),
+            tokenInfo.getClientID(),
             tokenInfo.getExpiration().toInstant()
         );
         var statusListRef = tokenInfo.getStatusListRef();
         if (statusListRef != null) {
             var pmtStatusRef = new StatusListRef(
                 statusListRef.getUri(),
-                statusListRef.getIndex()
+                statusListRef.getIndex(),
+                statusListRef.getExpiration().toInstant()
             );
             tokenService.initLifecycle(pmt, pmtStatusRef);
         } else {
             tokenService.initLifecycle(pmt, null);
         }
+    }
+
+    @Override
+    public StatusListRefDTO updateTokenStatusListRef(String tokenID, StatusListRefDTO statusListRefDTO) {
+        var pmtStatusRef = new StatusListRef(
+            statusListRefDTO.getUri(),
+            statusListRefDTO.getIndex(),
+            statusListRefDTO.getExpiration().toInstant()
+        );
+        tokenService.updateLifecycleStatusListRef(tokenID, pmtStatusRef);
+        return statusListRefDTO;
     }
 
     @Override
